@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoSphere — Car Cost Manager</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue: #4F6EF7;
+      --blue-dark: #3a56e0;
+      --purple: #7C5CFC;
+      --text: #111827;
+      --muted: #6B7280;
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --border: #e9ebf2;
+      --green: #16a34a;
+      --green-bg: #dcfce7;
+      --red: #ef4444;
+      --red-bg: #fee2e2;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── TOP BAR ── */
+    header.topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 32px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .logo-icon {
+      width: 38px; height: 38px;
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff;
+    }
+    .topbar-actions { display: flex; gap: 10px; align-items: center; }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 10px 18px;
+      transition: background 0.15s, transform 0.1s, border-color 0.15s, color 0.15s;
+      display: inline-flex; align-items: center; gap: 7px;
+    }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:hover { background: var(--blue-dark); transform: translateY(-1px); }
+    .btn-ghost { background: transparent; color: var(--text); border: 1.5px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--blue); color: var(--blue); }
+    .btn-sm { padding: 7px 12px; font-size: 0.8rem; border-radius: 8px; }
+    .btn svg { width: 16px; height: 16px; }
+
+    main { max-width: 1080px; margin: 0 auto; padding: 28px 32px 80px; }
+
+    .page-title { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px; }
+    .page-sub { color: var(--muted); font-size: 0.92rem; margin-bottom: 24px; }
+
+    /* ── STAT CARDS ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+    }
+    .stat-label { font-size: 0.78rem; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 7px; margin-bottom: 10px; }
+    .stat-icon { width: 26px; height: 26px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; }
+    .stat-value { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.02em; }
+    .stat-meta { font-size: 0.75rem; color: var(--muted); margin-top: 3px; }
+    .stat-value.red { color: var(--red); }
+    .stat-value.amber { color: var(--amber); }
+
+    /* ── LAYOUT ── */
+    .columns { display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; }
+
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .panel-title { font-size: 1.02rem; font-weight: 700; }
+    .panel + .panel { margin-top: 24px; }
+
+    .filter-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+    select.filter, input.filter {
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-family: inherit;
+      color: var(--text);
+      background: var(--card);
+    }
+
+    /* ── ENTRY LIST ── */
+    .entry {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .entry:last-child { border-bottom: none; }
+    .entry-icon {
+      width: 42px; height: 42px;
+      border-radius: 11px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.15rem; flex-shrink: 0;
+    }
+    .entry-main { flex: 1; min-width: 0; }
+    .entry-title { font-size: 0.92rem; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .entry-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .entry-right { text-align: right; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .entry-amount { font-size: 0.95rem; font-weight: 700; }
+    .entry-actions { display: flex; gap: 6px; }
+    .icon-btn {
+      border: 1px solid var(--border); background: var(--card);
+      border-radius: 7px; width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--muted); transition: all 0.15s;
+    }
+    .icon-btn:hover { color: var(--text); border-color: var(--muted); }
+    .icon-btn svg { width: 14px; height: 14px; }
+
+    .badge {
+      font-size: 0.66rem; font-weight: 700; padding: 3px 8px; border-radius: 100px;
+      text-transform: uppercase; letter-spacing: 0.03em;
+    }
+    .badge.overdue { background: var(--red-bg); color: var(--red); }
+    .badge.soon { background: var(--amber-bg); color: var(--amber); }
+    .badge.recur { background: #eef2ff; color: var(--blue); }
+    .badge.paid { background: var(--green-bg); color: var(--green); }
+
+    /* ── VEHICLE CARDS ── */
+    .vehicle-card {
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 15px;
+      margin-bottom: 12px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .vehicle-card:hover { border-color: #c7d2fe; box-shadow: 0 6px 20px rgba(79,110,247,0.08); }
+    .vehicle-card:last-child { margin-bottom: 0; }
+    .vehicle-top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .vehicle-emoji { width: 40px; height: 40px; border-radius: 10px; background: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; }
+    .vehicle-name { font-weight: 700; font-size: 0.95rem; }
+    .vehicle-reg { font-size: 0.75rem; color: var(--muted); }
+    .vehicle-spend { display: flex; gap: 18px; }
+    .vehicle-spend div span { display: block; font-size: 0.68rem; color: var(--muted); }
+    .vehicle-spend div strong { font-size: 0.9rem; font-weight: 700; }
+
+    .empty { text-align: center; color: var(--muted); padding: 36px 16px; font-size: 0.9rem; }
+    .empty-emoji { font-size: 2rem; margin-bottom: 8px; }
+
+    /* ── TABS ── */
+    .tabs { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
+    .tab {
+      background: none; border: none; cursor: pointer;
+      padding: 11px 16px; font-size: 0.92rem; font-weight: 600; font-family: inherit;
+      color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+    /* ── SCHEDULE ── */
+    .sched-banner {
+      display: flex; flex-wrap: wrap; gap: 28px; align-items: center;
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      color: #fff; border-radius: 16px; padding: 20px 24px; margin-bottom: 24px;
+    }
+    .sched-banner .sb-block span { display: block; font-size: 0.74rem; opacity: 0.85; margin-bottom: 3px; }
+    .sched-banner .sb-block strong { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
+    .sched-banner .sb-block small { font-size: 0.78rem; opacity: 0.9; font-weight: 600; }
+
+    .sched-vehicle { margin-bottom: 16px; }
+    .sched-vehicle .panel-head { margin-bottom: 14px; }
+    .sched-veh-id { display: flex; align-items: center; gap: 12px; }
+    .sched-veh-id .vehicle-emoji { width: 38px; height: 38px; font-size: 1.2rem; }
+    .sched-veh-due { text-align: right; }
+    .sched-veh-due span { display: block; font-size: 0.7rem; color: var(--muted); }
+    .sched-veh-due strong { font-size: 1.05rem; font-weight: 800; }
+
+    table.sched { width: 100%; border-collapse: collapse; }
+    table.sched th {
+      text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--muted); font-weight: 700; padding: 6px 10px; border-bottom: 1px solid var(--border);
+    }
+    table.sched th.num, table.sched td.num { text-align: right; }
+    table.sched td { padding: 11px 10px; border-bottom: 1px solid var(--border); font-size: 0.88rem; vertical-align: middle; }
+    table.sched tr:last-child td { border-bottom: none; }
+    table.sched .td-desc { display: flex; align-items: center; gap: 10px; }
+    table.sched .mini-icon { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 0.95rem; flex-shrink: 0; }
+    table.sched .td-amount { font-weight: 700; }
+    .nothing-due { font-size: 0.84rem; color: var(--muted); padding: 6px 10px; }
+
+    @media (max-width: 620px) {
+      table.sched th.hide-sm, table.sched td.hide-sm { display: none; }
+    }
+
+    /* ── DOCUMENTS ── */
+    .dropzone {
+      border: 2px dashed #cbd5e1; border-radius: 14px; padding: 28px 20px;
+      text-align: center; cursor: pointer; transition: border-color 0.15s, background 0.15s;
+      background: #fbfcff;
+    }
+    .dropzone:hover, .dropzone.drag { border-color: var(--blue); background: #eef2ff; }
+    .dropzone .dz-emoji { font-size: 1.8rem; }
+    .dropzone .dz-main { font-weight: 700; font-size: 0.95rem; margin-top: 6px; }
+    .dropzone .dz-sub { color: var(--muted); font-size: 0.8rem; margin-top: 3px; }
+
+    .doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+    .doc-card {
+      border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+      background: var(--card); display: flex; flex-direction: column; transition: box-shadow 0.15s, border-color 0.15s;
+    }
+    .doc-card:hover { border-color: #c7d2fe; box-shadow: 0 6px 20px rgba(79,110,247,0.08); }
+    .doc-thumb {
+      height: 110px; background: #f1f5f9; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; overflow: hidden; position: relative;
+    }
+    .doc-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .doc-thumb .doc-file-icon { font-size: 2.2rem; }
+    .doc-cat-tag {
+      position: absolute; top: 6px; left: 6px; background: rgba(17,24,39,0.72); color: #fff;
+      font-size: 0.6rem; font-weight: 700; padding: 2px 7px; border-radius: 100px; text-transform: uppercase; letter-spacing: 0.03em;
+    }
+    .doc-meta { padding: 9px 11px; flex: 1; }
+    .doc-name { font-size: 0.78rem; font-weight: 600; word-break: break-word; line-height: 1.3; }
+    .doc-info { font-size: 0.68rem; color: var(--muted); margin-top: 3px; }
+    .doc-actions { display: flex; border-top: 1px solid var(--border); }
+    .doc-actions button {
+      flex: 1; border: none; background: none; cursor: pointer; padding: 8px;
+      font-size: 0.72rem; font-weight: 600; color: var(--muted); transition: background 0.15s, color 0.15s;
+    }
+    .doc-actions button:hover { background: var(--bg); color: var(--text); }
+    .doc-actions button.del:hover { color: var(--red); }
+    .doc-actions button + button { border-left: 1px solid var(--border); }
+
+    /* ── CONTACTS ── */
+    .quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .quick-link {
+      display: flex; align-items: center; gap: 11px; text-decoration: none;
+      border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px;
+      color: var(--text); background: var(--card); transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+    }
+    .quick-link:hover { border-color: #c7d2fe; box-shadow: 0 6px 18px rgba(79,110,247,0.1); transform: translateY(-1px); }
+    .quick-link .ql-emoji { width: 38px; height: 38px; border-radius: 10px; background: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0; }
+    .quick-link .ql-text strong { display: block; font-size: 0.86rem; font-weight: 700; }
+    .quick-link .ql-text span { font-size: 0.72rem; color: var(--muted); }
+
+    .contact-card {
+      display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--border);
+    }
+    .contact-card:last-child { border-bottom: none; }
+    .contact-emoji { width: 44px; height: 44px; border-radius: 11px; background: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0; }
+    .contact-main { flex: 1; min-width: 0; }
+    .contact-name { font-size: 0.92rem; font-weight: 700; }
+    .contact-cat { font-size: 0.72rem; color: var(--blue); font-weight: 600; }
+    .contact-detail { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .contact-detail a { color: var(--muted); text-decoration: none; }
+    .contact-detail a:hover { color: var(--blue); text-decoration: underline; }
+    .contact-links { display: flex; gap: 8px; flex-shrink: 0; }
+    .contact-links a.callbtn {
+      display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+      background: var(--green-bg); color: var(--green); font-weight: 700; font-size: 0.8rem;
+      padding: 8px 13px; border-radius: 9px; transition: background 0.15s;
+    }
+    .contact-links a.callbtn:hover { background: #bbf7d0; }
+    .contact-links a.callbtn svg { width: 14px; height: 14px; }
+
+    /* ── MODAL ── */
+    .overlay {
+      position: fixed; inset: 0;
+      background: rgba(17,24,39,0.45);
+      display: none; align-items: center; justify-content: center;
+      z-index: 100; padding: 20px;
+    }
+    .overlay.open { display: flex; }
+    .modal {
+      background: var(--card); border-radius: 18px;
+      width: 100%; max-width: 460px;
+      padding: 26px; max-height: 90vh; overflow-y: auto;
+      box-shadow: 0 30px 70px rgba(0,0,0,0.25);
+    }
+    .modal h3 { font-size: 1.2rem; font-weight: 800; margin-bottom: 4px; }
+    .modal-sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 20px; }
+    .field { margin-bottom: 15px; }
+    .field label { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 6px; }
+    .field input, .field select, .field textarea {
+      width: 100%; border: 1.5px solid var(--border); border-radius: 10px;
+      padding: 11px 13px; font-size: 0.9rem; font-family: inherit; color: var(--text);
+      background: var(--card); transition: border-color 0.15s;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--blue); }
+    .field textarea { resize: vertical; min-height: 60px; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .type-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .type-opt {
+      border: 1.5px solid var(--border); border-radius: 10px; padding: 10px 6px;
+      text-align: center; cursor: pointer; font-size: 0.72rem; font-weight: 600;
+      transition: all 0.15s; color: var(--muted);
+    }
+    .type-opt .te { display: block; font-size: 1.1rem; margin-bottom: 3px; }
+    .type-opt.sel { border-color: var(--blue); background: #eef2ff; color: var(--blue); }
+    .modal-actions { display: flex; gap: 10px; margin-top: 22px; }
+    .modal-actions .btn { flex: 1; justify-content: center; }
+
+    @media (max-width: 820px) {
+      .columns { grid-template-columns: 1fr; }
+      header.topbar { padding: 14px 18px; }
+      main { padding: 22px 18px 70px; }
+      .btn-label-full { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 17H3v-5l2-5h11l3 5h2v5h-2"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/>
+      </svg>
+    </div>
+    AutoSphere
+  </div>
+  <div class="topbar-actions">
+    <button class="btn btn-ghost" onclick="openVehicleModal()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      <span class="btn-label-full">Add vehicle</span>
+    </button>
+    <button class="btn btn-primary" onclick="openEntryModal()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Add cost
+    </button>
+  </div>
+</header>
+
+<main>
+  <div id="storageNote" style="display:none; background:#fef3c7; color:#92400e; border:1px solid #fde68a; border-radius:12px; padding:12px 16px; font-size:0.85rem; margin-bottom:20px;">
+    ⚠️ This preview can’t save to your browser, so your entries show but won’t persist after a reload. Open <strong>app.html</strong> directly in your browser to save permanently.
+  </div>
+  <div class="tabs">
+    <button class="tab active" data-tab="dashboard" onclick="switchTab('dashboard')">Dashboard</button>
+    <button class="tab" data-tab="schedule" onclick="switchTab('schedule')">Due Schedule</button>
+    <button class="tab" data-tab="documents" onclick="switchTab('documents')">Documents</button>
+    <button class="tab" data-tab="contacts" onclick="switchTab('contacts')">Contacts</button>
+  </div>
+
+  <div id="view-dashboard" class="view">
+  <h1 class="page-title">Cost Dashboard</h1>
+  <p class="page-sub">Track insurance, tax, servicing and the unexpected — across every vehicle.</p>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="columns">
+    <div>
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">Upcoming &amp; Overdue</div>
+        </div>
+        <div class="filter-row">
+          <select class="filter" id="vehicleFilter" onchange="render()"><option value="all">All vehicles</option></select>
+          <select class="filter" id="typeFilter" onchange="render()">
+            <option value="all">All types</option>
+            <option value="insurance">Insurance</option>
+            <option value="tax">Tax</option>
+            <option value="service">Service / MOT</option>
+            <option value="unforeseen">Unforeseen</option>
+            <option value="other">Other</option>
+          </select>
+          <select class="filter" id="statusFilter" onchange="render()">
+            <option value="due">Due &amp; overdue</option>
+            <option value="all">All entries</option>
+            <option value="paid">Paid history</option>
+          </select>
+        </div>
+        <div id="entryList"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">Vehicles</div>
+          <button class="btn btn-ghost btn-sm" onclick="openVehicleModal()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add vehicle
+          </button>
+        </div>
+        <div id="vehicleList"></div>
+      </div>
+    </div>
+  </div>
+  </div><!-- /view-dashboard -->
+
+  <div id="view-schedule" class="view" style="display:none">
+    <h1 class="page-title">Due Schedule</h1>
+    <p class="page-sub">Every upcoming and overdue payment — what, how much, and when — for each car.</p>
+    <div id="scheduleContent"></div>
+  </div>
+
+  <div id="view-documents" class="view" style="display:none">
+    <h1 class="page-title">Documents</h1>
+    <p class="page-sub">Store paperwork electronically — insurance, V5C, MOT certificates, receipts — for every car.</p>
+
+    <div class="panel" style="margin-bottom:24px">
+      <div class="field-row" style="margin-bottom:14px">
+        <div class="field" style="margin-bottom:0">
+          <label for="docVehicle">Attach to vehicle</label>
+          <select id="docVehicle"></select>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label for="docCategory">Category</label>
+          <select id="docCategory">
+            <option>Insurance</option>
+            <option>Tax / V5C</option>
+            <option>MOT</option>
+            <option>Service</option>
+            <option>Receipt</option>
+            <option>Warranty</option>
+            <option>Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="dropzone" id="dropzone" onclick="document.getElementById('docFileInput').click()">
+        <div class="dz-emoji">📎</div>
+        <div class="dz-main">Click to choose files, or drag &amp; drop here</div>
+        <div class="dz-sub">PDFs and images (JPG, PNG, etc.)</div>
+      </div>
+      <input type="file" id="docFileInput" accept="application/pdf,image/*" multiple style="display:none" onchange="handleDocFiles(this.files)" />
+    </div>
+
+    <div id="documentsContent"></div>
+  </div>
+
+  <div id="view-contacts" class="view" style="display:none">
+    <h1 class="page-title">Contacts &amp; Local Services</h1>
+    <p class="page-sub">Find local garages and services, and keep your trusted numbers one tap away.</p>
+
+    <div class="panel" style="margin-bottom:24px">
+      <div class="panel-head"><div class="panel-title">Find near me</div></div>
+      <div class="quick-grid" id="quickGrid"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">My saved contacts</div>
+        <button class="btn btn-ghost btn-sm" onclick="openContactModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add contact
+        </button>
+      </div>
+      <div id="contactsContent"></div>
+    </div>
+  </div>
+</main>
+
+<!-- VEHICLE MODAL -->
+<div class="overlay" id="vehicleOverlay">
+  <div class="modal">
+    <h3 id="vehicleModalTitle">Add vehicle</h3>
+    <p class="modal-sub">A car, van or any vehicle you want to track costs for.</p>
+    <form id="vehicleForm" onsubmit="saveVehicle(event)">
+      <input type="hidden" id="vehicleId" />
+      <div class="field">
+        <label for="vName">Name / nickname</label>
+        <input id="vName" placeholder="e.g. Mum's Golf, Delivery Van 1" required />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="vMake">Make &amp; model</label>
+          <input id="vMake" placeholder="e.g. Volkswagen Golf" />
+        </div>
+        <div class="field">
+          <label for="vSize">Size</label>
+          <select id="vSize">
+            <option value="Small">Small / city car</option>
+            <option value="Medium">Medium / hatchback</option>
+            <option value="Large">Large / saloon</option>
+            <option value="Estate">Estate</option>
+            <option value="SUV">SUV / 4x4</option>
+            <option value="Van">Van</option>
+            <option value="Truck">Truck / lorry</option>
+            <option value="Motorbike">Motorbike</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="vReg">Registration</label>
+        <input id="vReg" placeholder="AB12 CDE" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('vehicleOverlay')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save vehicle</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ENTRY MODAL -->
+<div class="overlay" id="entryOverlay">
+  <div class="modal">
+    <h3 id="entryModalTitle">Add cost</h3>
+    <p class="modal-sub">An expense or an upcoming payment with a due date.</p>
+    <form id="entryForm" onsubmit="saveEntry(event)">
+      <input type="hidden" id="entryId" />
+      <div class="field">
+        <label>Type</label>
+        <div class="type-grid" id="typeGrid"></div>
+        <input type="hidden" id="eType" value="insurance" />
+      </div>
+      <div class="field">
+        <label for="eVehicle">Vehicle</label>
+        <select id="eVehicle" required onchange="handleVehicleSelectChange()"></select>
+      </div>
+      <div class="field">
+        <label for="eLabel">Description</label>
+        <input id="eLabel" placeholder="e.g. Annual insurance renewal" required />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="eAmount">Amount</label>
+          <input id="eAmount" type="number" min="0" step="0.01" placeholder="0.00" required />
+        </div>
+        <div class="field">
+          <label for="eDate">Due / paid date</label>
+          <input id="eDate" type="date" required />
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="eRecur">Repeats</label>
+          <select id="eRecur">
+            <option value="none">One-off</option>
+            <option value="monthly">Monthly</option>
+            <option value="quarterly">Quarterly</option>
+            <option value="biannual">Every 6 months</option>
+            <option value="annual">Annually</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="ePaid">Status</label>
+          <select id="ePaid">
+            <option value="false">Upcoming / due</option>
+            <option value="true">Already paid</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="eNotes">Notes (optional)</label>
+        <textarea id="eNotes" placeholder="Provider, policy number, garage…"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('entryOverlay')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save cost</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- CONTACT MODAL -->
+<div class="overlay" id="contactOverlay">
+  <div class="modal">
+    <h3 id="contactModalTitle">Add contact</h3>
+    <p class="modal-sub">A garage, mechanic, insurer or breakdown service you want to keep handy.</p>
+    <form id="contactForm" onsubmit="saveContact(event)">
+      <input type="hidden" id="contactId" />
+      <div class="field">
+        <label for="cName">Name</label>
+        <input id="cName" placeholder="e.g. Dave's Garage" required />
+      </div>
+      <div class="field">
+        <label for="cCategory">Category</label>
+        <select id="cCategory">
+          <option>Garage / Mechanic</option>
+          <option>MOT Centre</option>
+          <option>Tyres</option>
+          <option>Breakdown / Recovery</option>
+          <option>Insurer</option>
+          <option>Bodywork</option>
+          <option>Dealership</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cPhone">Phone</label>
+        <input id="cPhone" type="tel" placeholder="01234 567890" />
+      </div>
+      <div class="field">
+        <label for="cAddress">Address</label>
+        <input id="cAddress" placeholder="Street, town, postcode" />
+      </div>
+      <div class="field">
+        <label for="cNotes">Notes (optional)</label>
+        <textarea id="cNotes" placeholder="Opening hours, account number, who to ask for…"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('contactOverlay')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save contact</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  // ── Config ──────────────────────────────────────────────
+  const TYPES = {
+    insurance:  { label: 'Insurance',     emoji: '🛡️', bg: '#eef2ff' },
+    tax:        { label: 'Tax',           emoji: '🧾', bg: '#fef3c7' },
+    service:    { label: 'Service / MOT', emoji: '🔧', bg: '#dcfce7' },
+    unforeseen: { label: 'Unforeseen',    emoji: '⚠️', bg: '#fee2e2' },
+    other:      { label: 'Other',         emoji: '💷', bg: '#f3e8ff' },
+  };
+  const RECUR_LABEL = { none:'', monthly:'Monthly', quarterly:'Quarterly', biannual:'6-monthly', annual:'Annual' };
+  const SOON_DAYS = 30;
+  const CURRENCY = '£';
+
+  // ── State / storage ─────────────────────────────────────
+  const KEY = 'fleetflow.v2';
+  let store = load();
+  if (!Array.isArray(store.contacts)) store.contacts = [];
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return seed();
+  }
+  let storageOK = true;
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(store));
+    } catch (e) {
+      // Storage blocked (e.g. sandboxed preview / private mode). Keep working
+      // in-memory so the data still shows; just warn once.
+      if (storageOK) {
+        storageOK = false;
+        console.warn('Could not save to localStorage — data will not persist after reload.', e);
+        const note = document.getElementById('storageNote');
+        if (note) note.style.display = 'block';
+      }
+    }
+  }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  function seed() {
+    // Start empty — only vehicles you add yourself will appear.
+    return { vehicles: [], entries: [], contacts: [] };
+  }
+
+  // ── Helpers ─────────────────────────────────────────────
+  function money(n) {
+    return CURRENCY + Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function moneyShort(n) {
+    return CURRENCY + Number(n).toLocaleString('en-GB', { maximumFractionDigits: 0 });
+  }
+  function daysUntil(dateStr) {
+    const today = new Date(); today.setHours(0,0,0,0);
+    const d = new Date(dateStr); d.setHours(0,0,0,0);
+    return Math.round((d - today) / 86400000);
+  }
+  function fmtDate(dateStr) {
+    return new Date(dateStr).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+  }
+  function relDate(dateStr) {
+    const n = daysUntil(dateStr);
+    if (n === 0) return 'Due today';
+    if (n < 0) return `${-n} day${n===-1?'':'s'} overdue`;
+    if (n === 1) return 'Due tomorrow';
+    return `Due in ${n} days`;
+  }
+  function vehicleById(id) { return store.vehicles.find(v => v.id === id); }
+  function sizeEmoji(size) {
+    return { Small:'🚗', Medium:'🚗', Large:'🚘', Estate:'🚙', SUV:'🚙', Van:'🚐', Truck:'🚚', Motorbike:'🏍️', Other:'🚗' }[size] || '🚗';
+  }
+  function advanceDate(dateStr, recur) {
+    const d = new Date(dateStr);
+    if (recur === 'monthly') d.setMonth(d.getMonth() + 1);
+    else if (recur === 'quarterly') d.setMonth(d.getMonth() + 3);
+    else if (recur === 'biannual') d.setMonth(d.getMonth() + 6);
+    else if (recur === 'annual') d.setFullYear(d.getFullYear() + 1);
+    return d.toISOString().slice(0,10);
+  }
+
+  // ── Render ──────────────────────────────────────────────
+  function render() {
+    save();
+    renderStats();
+    renderEntries();
+    renderVehicles();
+    renderSchedule();
+    renderContacts();
+    syncVehicleSelects();
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+    document.getElementById('view-dashboard').style.display = name === 'dashboard' ? '' : 'none';
+    document.getElementById('view-schedule').style.display = name === 'schedule' ? '' : 'none';
+    document.getElementById('view-documents').style.display = name === 'documents' ? '' : 'none';
+    document.getElementById('view-contacts').style.display = name === 'contacts' ? '' : 'none';
+    if (name === 'documents') renderDocuments();
+  }
+
+  function renderSchedule() {
+    const el = document.getElementById('scheduleContent');
+    if (!store.vehicles.length) {
+      el.innerHTML = `<div class="panel"><div class="empty"><div class="empty-emoji">🚗</div>No vehicles yet.<br>Add a vehicle and its costs to see the schedule.</div></div>`;
+      return;
+    }
+
+    const allDue = store.entries.filter(e => !e.paid);
+    const grandTotal = allDue.reduce((s, e) => s + Number(e.amount), 0);
+    const overdueCount = allDue.filter(e => daysUntil(e.date) < 0).length;
+    const next = allDue.slice().sort((a, b) => new Date(a.date) - new Date(b.date))[0];
+
+    const banner = `
+      <div class="sched-banner">
+        <div class="sb-block"><span>Total outstanding</span><strong>${money(grandTotal)}</strong></div>
+        <div class="sb-block"><span>Payments due</span><strong>${allDue.length}</strong></div>
+        <div class="sb-block"><span>Overdue</span><strong>${overdueCount}</strong></div>
+        <div class="sb-block"><span>Next due</span><strong style="font-size:1rem">${next ? escapeHtml(next.label) : '—'}</strong>${next ? `<small>${relDate(next.date)}</small>` : ''}</div>
+      </div>`;
+
+    const cards = store.vehicles.map(v => {
+      const due = store.entries.filter(e => e.vehicleId === v.id && !e.paid)
+                               .sort((a, b) => new Date(a.date) - new Date(b.date));
+      const vTotal = due.reduce((s, e) => s + Number(e.amount), 0);
+
+      const body = due.length ? `
+        <table class="sched">
+          <thead>
+            <tr>
+              <th>What</th>
+              <th class="hide-sm">Due date</th>
+              <th>When</th>
+              <th class="num">How much</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${due.map(e => {
+              const t = TYPES[e.type];
+              const n = daysUntil(e.date);
+              const badge = n < 0 ? `<span class="badge overdue">${relDate(e.date)}</span>`
+                          : n <= SOON_DAYS ? `<span class="badge soon">${relDate(e.date)}</span>`
+                          : relDate(e.date);
+              return `
+                <tr>
+                  <td><div class="td-desc"><span class="mini-icon" style="background:${t.bg}">${t.emoji}</span><span>${escapeHtml(e.label)}<br><span style="font-size:0.74rem;color:var(--muted)">${t.label}</span></span></div></td>
+                  <td class="hide-sm">${fmtDate(e.date)}</td>
+                  <td>${badge}</td>
+                  <td class="num td-amount">${money(e.amount)}</td>
+                </tr>`;
+            }).join('')}
+          </tbody>
+        </table>` : `<div class="nothing-due">Nothing due — all paid up. ✅</div>`;
+
+      return `
+        <div class="panel sched-vehicle">
+          <div class="panel-head">
+            <div class="sched-veh-id">
+              <div class="vehicle-emoji">${sizeEmoji(v.size)}</div>
+              <div>
+                <div class="vehicle-name">${escapeHtml(v.name)}</div>
+                <div class="vehicle-reg">${escapeHtml([v.make, v.size, v.reg].filter(Boolean).join(' · ') || 'No details')}</div>
+              </div>
+            </div>
+            <div class="sched-veh-due"><span>Outstanding</span><strong>${money(vTotal)}</strong></div>
+          </div>
+          ${body}
+        </div>`;
+    }).join('');
+
+    el.innerHTML = banner + cards;
+  }
+
+  function renderStats() {
+    const now = new Date();
+    const yearStart = new Date(now.getFullYear(), 0, 1);
+    let spentYTD = 0, upcomingTotal = 0, overdueTotal = 0, overdueCount = 0, upcomingCount = 0;
+
+    store.entries.forEach(e => {
+      const dt = new Date(e.date);
+      if (e.paid) {
+        if (dt >= yearStart) spentYTD += Number(e.amount);
+      } else {
+        const n = daysUntil(e.date);
+        if (n < 0) { overdueTotal += Number(e.amount); overdueCount++; }
+        else if (n <= SOON_DAYS) { upcomingTotal += Number(e.amount); upcomingCount++; }
+      }
+    });
+
+    const stats = [
+      { label:'Paid this year', icon:'💷', bg:'#dcfce7', value: moneyShort(spentYTD), meta:`across ${store.vehicles.length} vehicle${store.vehicles.length===1?'':'s'}` },
+      { label:`Due next ${SOON_DAYS} days`, icon:'📅', bg:'#eef2ff', value: moneyShort(upcomingTotal), meta:`${upcomingCount} payment${upcomingCount===1?'':'s'}`, cls: upcomingCount?'amber':'' },
+      { label:'Overdue', icon:'⏰', bg:'#fee2e2', value: moneyShort(overdueTotal), meta:`${overdueCount} payment${overdueCount===1?'':'s'}`, cls: overdueCount?'red':'' },
+      { label:'Vehicles', icon:'🚗', bg:'#f3e8ff', value: store.vehicles.length, meta:'tracked' },
+    ];
+
+    document.getElementById('stats').innerHTML = stats.map(s => `
+      <div class="stat">
+        <div class="stat-label"><span class="stat-icon" style="background:${s.bg}">${s.icon}</span>${s.label}</div>
+        <div class="stat-value ${s.cls||''}">${s.value}</div>
+        <div class="stat-meta">${s.meta}</div>
+      </div>`).join('');
+  }
+
+  function renderEntries() {
+    const vf = document.getElementById('vehicleFilter').value;
+    const tf = document.getElementById('typeFilter').value;
+    const sf = document.getElementById('statusFilter').value;
+
+    let list = store.entries.slice();
+    if (vf !== 'all') list = list.filter(e => e.vehicleId === vf);
+    if (tf !== 'all') list = list.filter(e => e.type === tf);
+    if (sf === 'due') list = list.filter(e => !e.paid);
+    else if (sf === 'paid') list = list.filter(e => e.paid);
+
+    // sort: unpaid by date asc (overdue first), paid by date desc
+    list.sort((a, b) => {
+      if (a.paid !== b.paid) return a.paid ? 1 : -1;
+      return a.paid ? new Date(b.date) - new Date(a.date) : new Date(a.date) - new Date(b.date);
+    });
+
+    const el = document.getElementById('entryList');
+    if (!list.length) {
+      el.innerHTML = `<div class="empty"><div class="empty-emoji">🎉</div>Nothing here. Add a cost to get started.</div>`;
+      return;
+    }
+
+    el.innerHTML = list.map(e => {
+      const t = TYPES[e.type];
+      const v = vehicleById(e.vehicleId);
+      const n = daysUntil(e.date);
+      let statusBadge = '';
+      if (e.paid) statusBadge = `<span class="badge paid">Paid</span>`;
+      else if (n < 0) statusBadge = `<span class="badge overdue">Overdue</span>`;
+      else if (n <= SOON_DAYS) statusBadge = `<span class="badge soon">Due soon</span>`;
+      const recurBadge = e.recur && e.recur !== 'none' ? `<span class="badge recur">${RECUR_LABEL[e.recur]}</span>` : '';
+      const sub = e.paid ? `${v ? v.name : 'Unknown'} · Paid ${fmtDate(e.date)}` : `${v ? v.name : 'Unknown'} · ${relDate(e.date)}`;
+
+      return `
+        <div class="entry">
+          <div class="entry-icon" style="background:${t.bg}">${t.emoji}</div>
+          <div class="entry-main">
+            <div class="entry-title">${escapeHtml(e.label)} ${statusBadge} ${recurBadge}</div>
+            <div class="entry-sub">${escapeHtml(sub)}${e.notes ? ' · ' + escapeHtml(e.notes) : ''}</div>
+          </div>
+          <div class="entry-right">
+            <div class="entry-amount">${money(e.amount)}</div>
+            <div class="entry-actions">
+              ${!e.paid ? `<button class="icon-btn" title="Mark as paid" onclick="markPaid('${e.id}')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              </button>` : ''}
+              <button class="icon-btn" title="Edit" onclick="openEntryModal('${e.id}')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>
+              </button>
+              <button class="icon-btn" title="Delete" onclick="deleteEntry('${e.id}')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function renderVehicles() {
+    const el = document.getElementById('vehicleList');
+    if (!store.vehicles.length) {
+      el.innerHTML = `<div class="empty"><div class="empty-emoji">🚗</div>No vehicles yet.<br>Add one to start tracking.<br><br><button class="btn btn-primary btn-sm" onclick="openVehicleModal()">+ Add your first vehicle</button></div>`;
+      return;
+    }
+    el.innerHTML = store.vehicles.map(v => {
+      const entries = store.entries.filter(e => e.vehicleId === v.id);
+      const paidYTD = entries.filter(e => e.paid && new Date(e.date) >= new Date(new Date().getFullYear(),0,1))
+                             .reduce((s,e)=>s+Number(e.amount),0);
+      const due = entries.filter(e => !e.paid).reduce((s,e)=>s+Number(e.amount),0);
+      return `
+        <div class="vehicle-card">
+          <div class="vehicle-top">
+            <div class="vehicle-emoji">${sizeEmoji(v.size)}</div>
+            <div style="flex:1">
+              <div class="vehicle-name">${escapeHtml(v.name)}</div>
+              <div class="vehicle-reg">${escapeHtml([v.make, v.size, v.reg].filter(Boolean).join(' · ') || 'No details')}</div>
+            </div>
+            <button class="icon-btn" title="Edit" onclick="openVehicleModal('${v.id}')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>
+            </button>
+            <button class="icon-btn" title="Delete" onclick="deleteVehicle('${v.id}')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+          </div>
+          <div class="vehicle-spend">
+            <div><span>Paid this year</span><strong>${money(paidYTD)}</strong></div>
+            <div><span>Outstanding</span><strong>${money(due)}</strong></div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function syncVehicleSelects() {
+    const filter = document.getElementById('vehicleFilter');
+    const cur = filter.value;
+    filter.innerHTML = '<option value="all">All vehicles</option>' +
+      store.vehicles.map(v => `<option value="${v.id}">${escapeHtml(v.name)}</option>`).join('');
+    filter.value = store.vehicles.some(v=>v.id===cur) ? cur : 'all';
+
+    const sel = document.getElementById('eVehicle');
+    sel.innerHTML = store.vehicles.map(v => `<option value="${v.id}">${escapeHtml(v.name)}</option>`).join('') +
+      '<option value="__add__">+ Add a new vehicle…</option>';
+
+    const docSel = document.getElementById('docVehicle');
+    if (docSel) {
+      const cur = docSel.value;
+      docSel.innerHTML = store.vehicles.map(v => `<option value="${v.id}">${escapeHtml(v.name)}</option>`).join('');
+      if (store.vehicles.some(v => v.id === cur)) docSel.value = cur;
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // ── Actions ─────────────────────────────────────────────
+  function markPaid(id) {
+    const e = store.entries.find(x => x.id === id);
+    if (!e) return;
+    if (e.recur && e.recur !== 'none') {
+      // log this payment as paid, and create the next occurrence
+      store.entries.push({ ...e, id: uid(), date: advanceDate(e.date, e.recur), paid: false });
+      e.paid = true;
+    } else {
+      e.paid = true;
+    }
+    render();
+  }
+
+  function deleteEntry(id) {
+    if (!confirm('Delete this cost entry?')) return;
+    store.entries = store.entries.filter(e => e.id !== id);
+    render();
+  }
+
+  function deleteVehicle(id) {
+    const v = vehicleById(id);
+    const count = store.entries.filter(e => e.vehicleId === id).length;
+    if (!confirm(`Delete "${v.name}"${count ? ` and its ${count} cost entr${count===1?'y':'ies'}` : ''}?`)) return;
+    store.vehicles = store.vehicles.filter(x => x.id !== id);
+    store.entries = store.entries.filter(e => e.vehicleId !== id);
+    // also remove any stored documents for this vehicle
+    docsAll().then(docs => docs.filter(d => d.vehicleId === id).forEach(d => docsDelete(d.id))).catch(() => {});
+    render();
+  }
+
+  // ── Vehicle modal ───────────────────────────────────────
+  function openVehicleModal(id) {
+    document.getElementById('vehicleForm').reset();
+    document.getElementById('vehicleId').value = id || '';
+    document.getElementById('vehicleModalTitle').textContent = id ? 'Edit vehicle' : 'Add vehicle';
+    if (id) {
+      const v = vehicleById(id);
+      document.getElementById('vName').value = v.name;
+      document.getElementById('vReg').value = v.reg || '';
+      document.getElementById('vMake').value = v.make || '';
+      document.getElementById('vSize').value = v.size || 'Medium';
+    }
+    openModal('vehicleOverlay');
+    setTimeout(() => document.getElementById('vName').focus(), 50);
+  }
+
+  function saveVehicle(ev) {
+    ev.preventDefault();
+    const id = document.getElementById('vehicleId').value;
+    const data = {
+      name: document.getElementById('vName').value.trim(),
+      reg: document.getElementById('vReg').value.trim(),
+      make: document.getElementById('vMake').value.trim(),
+      size: document.getElementById('vSize').value,
+    };
+    let savedId = id;
+    if (id) Object.assign(vehicleById(id), data);
+    else { savedId = uid(); store.vehicles.push({ id: savedId, ...data }); }
+
+    // If we got here from the cost form, clear the pending flag before closing
+    // (so closeModal doesn't auto-restore) then reopen the cost form on the new vehicle.
+    const resume = pendingEntryReturn;
+    pendingEntryReturn = null;
+    closeModal('vehicleOverlay');
+    render();
+    if (resume) restoreEntryModal(resume, savedId);
+  }
+
+  // ── Entry modal ─────────────────────────────────────────
+  function buildTypeGrid() {
+    document.getElementById('typeGrid').innerHTML = Object.entries(TYPES).map(([k,t]) =>
+      `<div class="type-opt" data-type="${k}" onclick="selectType('${k}')"><span class="te">${t.emoji}</span>${t.label}</div>`
+    ).join('');
+  }
+  function selectType(k) {
+    document.getElementById('eType').value = k;
+    document.querySelectorAll('.type-opt').forEach(o => o.classList.toggle('sel', o.dataset.type === k));
+  }
+
+  // Holds an in-progress cost form while the user nips off to add a vehicle.
+  let pendingEntryReturn = null;
+  let lastVehicleSel = '';
+
+  function handleVehicleSelectChange() {
+    const sel = document.getElementById('eVehicle');
+    if (sel.value !== '__add__') { lastVehicleSel = sel.value; return; }
+    // Snapshot the cost form, then open the vehicle form on top.
+    pendingEntryReturn = {
+      entryId: document.getElementById('entryId').value,
+      type: document.getElementById('eType').value,
+      label: document.getElementById('eLabel').value,
+      amount: document.getElementById('eAmount').value,
+      date: document.getElementById('eDate').value,
+      recur: document.getElementById('eRecur').value,
+      paid: document.getElementById('ePaid').value,
+      notes: document.getElementById('eNotes').value,
+      prevVehicle: lastVehicleSel || (store.vehicles[0] && store.vehicles[0].id) || '',
+    };
+    closeModal('entryOverlay');
+    openVehicleModal();
+  }
+
+  function restoreEntryModal(snap, vehicleId) {
+    document.getElementById('entryId').value = snap.entryId || '';
+    document.getElementById('entryModalTitle').textContent = snap.entryId ? 'Edit cost' : 'Add cost';
+    syncVehicleSelects();
+    selectType(snap.type);
+    document.getElementById('eVehicle').value = vehicleId;
+    lastVehicleSel = vehicleId;
+    document.getElementById('eLabel').value = snap.label;
+    document.getElementById('eAmount').value = snap.amount;
+    document.getElementById('eDate').value = snap.date;
+    document.getElementById('eRecur').value = snap.recur;
+    document.getElementById('ePaid').value = snap.paid;
+    document.getElementById('eNotes').value = snap.notes;
+    openModal('entryOverlay');
+  }
+
+  function openEntryModal(id) {
+    if (!store.vehicles.length) {
+      alert('Add a vehicle first, then you can log its costs.');
+      openVehicleModal();
+      return;
+    }
+    document.getElementById('entryForm').reset();
+    document.getElementById('entryId').value = id || '';
+    document.getElementById('entryModalTitle').textContent = id ? 'Edit cost' : 'Add cost';
+    syncVehicleSelects();
+
+    if (id) {
+      const e = store.entries.find(x => x.id === id);
+      selectType(e.type);
+      document.getElementById('eVehicle').value = e.vehicleId;
+      lastVehicleSel = e.vehicleId;
+      document.getElementById('eLabel').value = e.label;
+      document.getElementById('eAmount').value = e.amount;
+      document.getElementById('eDate').value = e.date;
+      document.getElementById('eRecur').value = e.recur || 'none';
+      document.getElementById('ePaid').value = String(!!e.paid);
+      document.getElementById('eNotes').value = e.notes || '';
+    } else {
+      selectType('insurance');
+      document.getElementById('eDate').value = new Date().toISOString().slice(0,10);
+      lastVehicleSel = document.getElementById('eVehicle').value;
+    }
+    openModal('entryOverlay');
+    setTimeout(() => document.getElementById('eLabel').focus(), 50);
+  }
+
+  function saveEntry(ev) {
+    ev.preventDefault();
+    const id = document.getElementById('entryId').value;
+    const data = {
+      type: document.getElementById('eType').value,
+      vehicleId: document.getElementById('eVehicle').value,
+      label: document.getElementById('eLabel').value.trim(),
+      amount: parseFloat(document.getElementById('eAmount').value) || 0,
+      date: document.getElementById('eDate').value,
+      recur: document.getElementById('eRecur').value,
+      paid: document.getElementById('ePaid').value === 'true',
+      notes: document.getElementById('eNotes').value.trim(),
+    };
+    if (id) Object.assign(store.entries.find(x => x.id === id), data);
+    else store.entries.push({ id: uid(), ...data });
+    closeModal('entryOverlay');
+    render();
+  }
+
+  // ── Modal plumbing ──────────────────────────────────────
+  function openModal(idEl) { document.getElementById(idEl).classList.add('open'); }
+  function closeModal(idEl) {
+    document.getElementById(idEl).classList.remove('open');
+    // Cancelled the vehicle form mid-cost-entry — go back to the cost form unchanged.
+    if (idEl === 'vehicleOverlay' && pendingEntryReturn) {
+      const resume = pendingEntryReturn;
+      pendingEntryReturn = null;
+      restoreEntryModal(resume, resume.prevVehicle);
+    }
+  }
+  document.querySelectorAll('.overlay').forEach(o => {
+    o.addEventListener('click', e => { if (e.target === o) closeModal(o.id); });
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') document.querySelectorAll('.overlay.open').forEach(o => closeModal(o.id));
+  });
+
+  // ── Contacts & local services ───────────────────────────
+  const QUICK_LINKS = [
+    { emoji:'🔧', label:'Car garages',      q:'car garages near me' },
+    { emoji:'📋', label:'MOT centres',      q:'MOT test centre near me' },
+    { emoji:'🛞', label:'Tyre fitters',     q:'tyre fitters near me' },
+    { emoji:'🚨', label:'Breakdown / recovery', q:'vehicle breakdown recovery near me' },
+    { emoji:'⛽', label:'Petrol stations',  q:'petrol stations near me' },
+    { emoji:'🔋', label:'Car batteries',    q:'car battery replacement near me' },
+    { emoji:'🚗', label:'Car wash',         q:'car wash near me' },
+    { emoji:'🅿️', label:'Car parks',        q:'car parks near me' },
+  ];
+  const CONTACT_EMOJI = {
+    'Garage / Mechanic':'🔧', 'MOT Centre':'📋', 'Tyres':'🛞',
+    'Breakdown / Recovery':'🚨', 'Insurer':'🛡️', 'Bodywork':'🎨',
+    'Dealership':'🏢', 'Other':'📇',
+  };
+
+  function renderQuickLinks() {
+    const el = document.getElementById('quickGrid');
+    if (!el) return;
+    el.innerHTML = QUICK_LINKS.map(l =>
+      `<a class="quick-link" target="_blank" rel="noopener"
+          href="https://www.google.com/maps/search/${encodeURIComponent(l.q)}">
+        <span class="ql-emoji">${l.emoji}</span>
+        <span class="ql-text"><strong>${l.label}</strong><span>near me →</span></span>
+      </a>`).join('');
+  }
+
+  function renderContacts() {
+    const el = document.getElementById('contactsContent');
+    if (!el) return;
+    if (!store.contacts.length) {
+      el.innerHTML = `<div class="empty"><div class="empty-emoji">📇</div>No saved contacts yet.<br>Add your trusted garage, insurer or breakdown number.</div>`;
+      return;
+    }
+    const sorted = store.contacts.slice().sort((a, b) => a.name.localeCompare(b.name));
+    el.innerHTML = sorted.map(c => {
+      const tel = (c.phone || '').replace(/[^0-9+]/g, '');
+      const detail = [
+        c.phone ? `<a href="tel:${tel}">${escapeHtml(c.phone)}</a>` : '',
+        c.address ? `<a href="https://www.google.com/maps/search/${encodeURIComponent(c.address)}" target="_blank" rel="noopener">${escapeHtml(c.address)}</a>` : '',
+        c.notes ? escapeHtml(c.notes) : '',
+      ].filter(Boolean).join(' · ');
+      return `
+        <div class="contact-card">
+          <div class="contact-emoji">${CONTACT_EMOJI[c.category] || '📇'}</div>
+          <div class="contact-main">
+            <div class="contact-name">${escapeHtml(c.name)}</div>
+            <div class="contact-cat">${escapeHtml(c.category)}</div>
+            ${detail ? `<div class="contact-detail">${detail}</div>` : ''}
+          </div>
+          <div class="contact-links">
+            ${c.phone ? `<a class="callbtn" href="tel:${tel}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+              Call</a>` : ''}
+            <button class="icon-btn" title="Edit" onclick="openContactModal('${c.id}')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>
+            </button>
+            <button class="icon-btn" title="Delete" onclick="deleteContact('${c.id}')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function openContactModal(id) {
+    document.getElementById('contactForm').reset();
+    document.getElementById('contactId').value = id || '';
+    document.getElementById('contactModalTitle').textContent = id ? 'Edit contact' : 'Add contact';
+    if (id) {
+      const c = store.contacts.find(x => x.id === id);
+      document.getElementById('cName').value = c.name;
+      document.getElementById('cCategory').value = c.category;
+      document.getElementById('cPhone').value = c.phone || '';
+      document.getElementById('cAddress').value = c.address || '';
+      document.getElementById('cNotes').value = c.notes || '';
+    }
+    openModal('contactOverlay');
+    setTimeout(() => document.getElementById('cName').focus(), 50);
+  }
+
+  function saveContact(ev) {
+    ev.preventDefault();
+    const id = document.getElementById('contactId').value;
+    const data = {
+      name: document.getElementById('cName').value.trim(),
+      category: document.getElementById('cCategory').value,
+      phone: document.getElementById('cPhone').value.trim(),
+      address: document.getElementById('cAddress').value.trim(),
+      notes: document.getElementById('cNotes').value.trim(),
+    };
+    if (id) Object.assign(store.contacts.find(x => x.id === id), data);
+    else store.contacts.push({ id: uid(), ...data });
+    closeModal('contactOverlay');
+    render();
+  }
+
+  function deleteContact(id) {
+    if (!confirm('Delete this contact?')) return;
+    store.contacts = store.contacts.filter(c => c.id !== id);
+    render();
+  }
+
+  // ── Documents (stored in IndexedDB so large PDFs/images fit) ──
+  const DB_NAME = 'fleetflow', DB_STORE = 'docs';
+  let dbPromise = null;
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      let req;
+      try { req = indexedDB.open(DB_NAME, 1); } catch (e) { return reject(e); }
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE, { keyPath: 'id' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return dbPromise;
+  }
+  function docsPut(rec) {
+    return openDB().then(db => new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).put(rec);
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    }));
+  }
+  function docsAll() {
+    return openDB().then(db => new Promise((resolve, reject) => {
+      const req = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).getAll();
+      req.onsuccess = () => resolve(req.result || []); req.onerror = () => reject(req.error);
+    }));
+  }
+  function docsGet(id) {
+    return openDB().then(db => new Promise((resolve, reject) => {
+      const req = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).get(id);
+      req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+    }));
+  }
+  function docsDelete(id) {
+    return openDB().then(db => new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).delete(id);
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    }));
+  }
+
+  function fileSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(0) + ' KB';
+    return (bytes / 1048576).toFixed(1) + ' MB';
+  }
+
+  function handleDocFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    if (!store.vehicles.length) {
+      alert('Add a vehicle first, then upload its paperwork.');
+      switchTab('dashboard'); openVehicleModal(); return;
+    }
+    const vehicleId = document.getElementById('docVehicle').value;
+    const category = document.getElementById('docCategory').value;
+    const valid = files.filter(f => f.type === 'application/pdf' || (f.type && f.type.startsWith('image/')));
+    const rejected = files.length - valid.length;
+    Promise.all(valid.map(f => docsPut({
+      id: uid(), vehicleId, category, name: f.name, type: f.type, size: f.size,
+      added: new Date().toISOString(), blob: f,
+    }))).then(() => {
+      document.getElementById('docFileInput').value = '';
+      if (rejected) alert(rejected + ' file(s) skipped — only PDFs and images can be stored.');
+      renderDocuments();
+    }).catch(err => {
+      console.error(err);
+      alert('Could not save the file(s). This preview may block local file storage — open app.html directly in your browser to upload paperwork.');
+    });
+  }
+
+  let docUrls = [];
+  function docCard(d) {
+    let thumb;
+    if (d.type && d.type.startsWith('image/')) {
+      const url = URL.createObjectURL(d.blob); docUrls.push(url);
+      thumb = `<img src="${url}" alt="">`;
+    } else {
+      thumb = `<span class="doc-file-icon">📄</span>`;
+    }
+    return `<div class="doc-card">
+      <div class="doc-thumb" onclick="openDoc('${d.id}')" title="View">
+        <span class="doc-cat-tag">${escapeHtml(d.category)}</span>${thumb}
+      </div>
+      <div class="doc-meta">
+        <div class="doc-name">${escapeHtml(d.name)}</div>
+        <div class="doc-info">${fileSize(d.size)} · ${fmtDate(d.added)}</div>
+      </div>
+      <div class="doc-actions">
+        <button onclick="openDoc('${d.id}')">View</button>
+        <button class="del" onclick="deleteDoc('${d.id}')">Delete</button>
+      </div>
+    </div>`;
+  }
+
+  function renderDocuments() {
+    const el = document.getElementById('documentsContent');
+    if (!el) return;
+    docUrls.forEach(u => URL.revokeObjectURL(u)); docUrls = [];
+    if (!store.vehicles.length) {
+      el.innerHTML = `<div class="panel"><div class="empty"><div class="empty-emoji">🚗</div>No vehicles yet.<br>Add a vehicle, then upload its paperwork.</div></div>`;
+      return;
+    }
+    docsAll().then(docs => {
+      el.innerHTML = store.vehicles.map(v => {
+        const vdocs = docs.filter(d => d.vehicleId === v.id).sort((a, b) => new Date(b.added) - new Date(a.added));
+        const grid = vdocs.length
+          ? `<div class="doc-grid">${vdocs.map(docCard).join('')}</div>`
+          : `<div class="nothing-due">No documents yet for this vehicle.</div>`;
+        return `<div class="panel" style="margin-bottom:16px">
+          <div class="panel-head">
+            <div class="sched-veh-id">
+              <div class="vehicle-emoji">${sizeEmoji(v.size)}</div>
+              <div>
+                <div class="vehicle-name">${escapeHtml(v.name)}</div>
+                <div class="vehicle-reg">${vdocs.length} document${vdocs.length === 1 ? '' : 's'}</div>
+              </div>
+            </div>
+          </div>${grid}</div>`;
+      }).join('');
+    }).catch(err => {
+      console.error(err);
+      el.innerHTML = `<div class="panel"><div class="empty"><div class="empty-emoji">⚠️</div>Document storage isn’t available in this preview.<br>Open <strong>app.html</strong> directly in your browser to upload and view paperwork.</div></div>`;
+    });
+  }
+
+  function openDoc(id) {
+    docsGet(id).then(d => {
+      if (!d) return;
+      const url = URL.createObjectURL(d.blob);
+      const w = window.open(url, '_blank');
+      if (!w) { // popup blocked — fall back to download
+        const a = document.createElement('a'); a.href = url; a.download = d.name; a.click();
+      }
+    });
+  }
+
+  function deleteDoc(id) {
+    if (!confirm('Delete this document? This cannot be undone.')) return;
+    docsDelete(id).then(renderDocuments);
+  }
+
+  // ── Init ────────────────────────────────────────────────
+  const dz = document.getElementById('dropzone');
+  if (dz) {
+    ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); }));
+    ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); }));
+    dz.addEventListener('drop', e => { if (e.dataTransfer) handleDocFiles(e.dataTransfer.files); });
+  }
+  buildTypeGrid();
+  renderQuickLinks();
+  render();
+</script>
+</body>
+</html>
