@@ -375,6 +375,7 @@
     <button class="tab" data-tab="schedule" onclick="switchTab('schedule')">Due Schedule</button>
     <button class="tab" data-tab="documents" onclick="switchTab('documents')">Documents</button>
     <button class="tab" data-tab="contacts" onclick="switchTab('contacts')">Contacts</button>
+    <button class="tab" data-tab="settings" onclick="switchTab('settings')">Settings</button>
   </div>
 
   <div id="view-dashboard" class="view">
@@ -482,6 +483,39 @@
         </button>
       </div>
       <div id="contactsContent"></div>
+    </div>
+  </div>
+
+  <div id="view-settings" class="view" style="display:none">
+    <h1 class="page-title">Settings</h1>
+    <p class="page-sub">Preferences and keeping your data safe.</p>
+
+    <div class="panel" style="margin-bottom:24px; max-width:520px">
+      <div class="panel-head"><div class="panel-title">Currency</div></div>
+      <div class="field" style="margin-bottom:0">
+        <label for="currencySelect">Display all amounts in</label>
+        <select id="currencySelect" onchange="changeCurrency(this.value)"></select>
+      </div>
+    </div>
+
+    <div class="panel" style="max-width:520px">
+      <div class="panel-head"><div class="panel-title">Backup &amp; Restore</div></div>
+      <p style="font-size:0.85rem; color:var(--muted); line-height:1.6; margin-bottom:16px">
+        Your data is stored only in this browser. Export a backup file regularly so you never lose your
+        vehicles, costs, contacts and paperwork — and to move everything to another device or browser.
+      </p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="exportBackup()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export backup
+        </button>
+        <button class="btn btn-ghost" onclick="document.getElementById('importInput').click()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Restore from backup
+        </button>
+        <input type="file" id="importInput" accept="application/json,.json" style="display:none" onchange="importBackup(this.files[0])" />
+      </div>
+      <p id="backupStatus" style="font-size:0.8rem; color:var(--green); margin-top:12px; display:none"></p>
     </div>
   </div>
 </main>
@@ -645,12 +679,13 @@
   };
   const RECUR_LABEL = { none:'', monthly:'Monthly', quarterly:'Quarterly', biannual:'6-monthly', annual:'Annual' };
   const SOON_DAYS = 30;
-  const CURRENCY = '£';
+  const CURRENCIES = ['£', '$', '€', 'A$', 'C$', 'CHF', '₹'];
 
   // ── State / storage ─────────────────────────────────────
   const KEY = 'fleetflow.v2';
   let store = load();
   if (!Array.isArray(store.contacts)) store.contacts = [];
+  if (!store.settings) store.settings = { currency: '£' };
 
   function load() {
     try {
@@ -678,15 +713,15 @@
 
   function seed() {
     // Start empty — only vehicles you add yourself will appear.
-    return { vehicles: [], entries: [], contacts: [] };
+    return { vehicles: [], entries: [], contacts: [], settings: { currency: '£' } };
   }
 
   // ── Helpers ─────────────────────────────────────────────
   function money(n) {
-    return CURRENCY + Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return store.settings.currency + Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   function moneyShort(n) {
-    return CURRENCY + Number(n).toLocaleString('en-GB', { maximumFractionDigits: 0 });
+    return store.settings.currency + Number(n).toLocaleString('en-GB', { maximumFractionDigits: 0 });
   }
   function daysUntil(dateStr) {
     const today = new Date(); today.setHours(0,0,0,0);
@@ -733,6 +768,7 @@
     document.getElementById('view-schedule').style.display = name === 'schedule' ? '' : 'none';
     document.getElementById('view-documents').style.display = name === 'documents' ? '' : 'none';
     document.getElementById('view-contacts').style.display = name === 'contacts' ? '' : 'none';
+    document.getElementById('view-settings').style.display = name === 'settings' ? '' : 'none';
     if (name === 'documents') renderDocuments();
   }
 
@@ -1246,6 +1282,97 @@
     render();
   }
 
+  // ── Settings & currency ─────────────────────────────────
+  function renderCurrencyOptions() {
+    const sel = document.getElementById('currencySelect');
+    if (!sel) return;
+    sel.innerHTML = CURRENCIES.map(c => `<option value="${c}">${c}</option>`).join('');
+    sel.value = store.settings.currency;
+  }
+  function changeCurrency(val) {
+    store.settings.currency = val;
+    render();
+  }
+
+  // ── Backup & Restore ────────────────────────────────────
+  function blobToDataURL(blob) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+      r.readAsDataURL(blob);
+    });
+  }
+  function showBackupStatus(msg, ok) {
+    const el = document.getElementById('backupStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = ok ? 'var(--green)' : 'var(--red)';
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 6000);
+  }
+
+  function exportBackup() {
+    docsAll().catch(() => []).then(docs =>
+      Promise.all(docs.map(async d => ({
+        id: d.id, vehicleId: d.vehicleId, category: d.category,
+        name: d.name, type: d.type, size: d.size, added: d.added,
+        data: await blobToDataURL(d.blob),
+      })))
+    ).then(documents => {
+      const backup = { app: 'AutoSphere', version: 1, exportedAt: new Date().toISOString(), store, documents };
+      const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `autosphere-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showBackupStatus('✓ Backup downloaded — keep it somewhere safe.', true);
+    }).catch(err => {
+      console.error(err);
+      showBackupStatus('Could not create backup. See console for details.', false);
+    });
+  }
+
+  function importBackup(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      let backup;
+      try { backup = JSON.parse(reader.result); } catch (e) {
+        showBackupStatus('That file isn’t a valid AutoSphere backup.', false); return;
+      }
+      if (!backup || backup.app !== 'AutoSphere' || !backup.store) {
+        showBackupStatus('That file isn’t a valid AutoSphere backup.', false); return;
+      }
+      if (!confirm('Restore this backup? It will REPLACE all data currently in this browser (vehicles, costs, contacts and documents).')) return;
+
+      store = backup.store;
+      if (!Array.isArray(store.contacts)) store.contacts = [];
+      if (!Array.isArray(store.vehicles)) store.vehicles = [];
+      if (!Array.isArray(store.entries)) store.entries = [];
+      if (!store.settings) store.settings = { currency: '£' };
+
+      // Restore documents into IndexedDB
+      const restoreDocs = docsClear().then(async () => {
+        for (const d of (backup.documents || [])) {
+          const blob = await (await fetch(d.data)).blob();
+          await docsPut({ id: d.id, vehicleId: d.vehicleId, category: d.category, name: d.name, type: d.type, size: d.size, added: d.added, blob });
+        }
+      }).catch(err => console.warn('Document restore issue:', err));
+
+      restoreDocs.finally(() => {
+        renderCurrencyOptions();
+        render();
+        renderDocuments();
+        showBackupStatus('✓ Backup restored successfully.', true);
+      });
+    };
+    reader.readAsText(file);
+    document.getElementById('importInput').value = '';
+  }
+
   // ── Documents (stored in IndexedDB so large PDFs/images fit) ──
   const DB_NAME = 'fleetflow', DB_STORE = 'docs';
   let dbPromise = null;
@@ -1286,6 +1413,13 @@
     return openDB().then(db => new Promise((resolve, reject) => {
       const tx = db.transaction(DB_STORE, 'readwrite');
       tx.objectStore(DB_STORE).delete(id);
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    }));
+  }
+  function docsClear() {
+    return openDB().then(db => new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).clear();
       tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
     }));
   }
@@ -1400,6 +1534,7 @@
   }
   buildTypeGrid();
   renderQuickLinks();
+  renderCurrencyOptions();
   render();
 </script>
 </body>
