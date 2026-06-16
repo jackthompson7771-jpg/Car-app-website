@@ -1,0 +1,14 @@
+{
+  "name": "AutoSphere — Car Cost Manager",
+  "short_name": "AutoSphere",
+  "description": "Track car costs — insurance, tax, servicing and unforeseen expenses — for your family or business.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f7fb",
+  "theme_color": "#4F6EF7",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
