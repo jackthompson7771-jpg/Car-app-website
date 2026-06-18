@@ -413,6 +413,7 @@
     <button class="tab active" data-tab="dashboard" onclick="switchTab('dashboard')">Dashboard</button>
     <button class="tab" data-tab="schedule" onclick="switchTab('schedule')">Due Schedule</button>
     <button class="tab" data-tab="reports" onclick="switchTab('reports')">Reports</button>
+    <button class="tab" data-tab="fuel" onclick="switchTab('fuel')">Fuel</button>
     <button class="tab" data-tab="documents" onclick="switchTab('documents')">Documents</button>
     <button class="tab" data-tab="contacts" onclick="switchTab('contacts')">Contacts</button>
     <button class="tab" data-tab="settings" onclick="switchTab('settings')">Settings</button>
@@ -482,6 +483,18 @@
     <h1 class="page-title">Reports</h1>
     <p class="page-sub">Where your money goes — totals, categories and trends.</p>
     <div id="reportsContent"></div>
+  </div>
+
+  <div id="view-fuel" class="view" style="display:none">
+    <div class="panel-head" style="margin-bottom:4px">
+      <h1 class="page-title" style="margin:0">Fuel &amp; Mileage</h1>
+      <button class="btn btn-primary btn-sm" onclick="openFuelModal()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Log fill-up
+      </button>
+    </div>
+    <p class="page-sub">Log fill-ups to track fuel spend, MPG and cost-per-mile.</p>
+    <div id="fuelContent"></div>
   </div>
 
   <div id="view-documents" class="view" style="display:none">
@@ -726,6 +739,49 @@
   </div>
 </div>
 
+<!-- FUEL MODAL -->
+<div class="overlay" id="fuelOverlay">
+  <div class="modal">
+    <h3 id="fuelModalTitle">Log fill-up</h3>
+    <p class="modal-sub">Record each fill-up. MPG is worked out from the odometer reading between fill-ups.</p>
+    <form id="fuelForm" onsubmit="saveFuel(event)">
+      <input type="hidden" id="fuelId" />
+      <div class="field">
+        <label for="fVehicle">Vehicle</label>
+        <select id="fVehicle" required></select>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="fDate">Date</label>
+          <input id="fDate" type="date" required />
+        </div>
+        <div class="field">
+          <label for="fOdometer">Odometer (miles)</label>
+          <input id="fOdometer" type="number" min="0" step="1" placeholder="e.g. 54210" required />
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="fLitres">Fuel (litres)</label>
+          <input id="fLitres" type="number" min="0" step="0.01" placeholder="e.g. 45.2" required />
+        </div>
+        <div class="field">
+          <label for="fCost">Cost</label>
+          <input id="fCost" type="number" min="0" step="0.01" placeholder="0.00" required />
+        </div>
+      </div>
+      <div class="field">
+        <label for="fNotes">Notes (optional)</label>
+        <textarea id="fNotes" placeholder="Station, fuel type…"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('fuelOverlay')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save fill-up</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script>
   // ── Config ──────────────────────────────────────────────
   const TYPES = {
@@ -743,6 +799,7 @@
   const KEY = 'fleetflow.v2';
   let store = load();
   if (!Array.isArray(store.contacts)) store.contacts = [];
+  if (!Array.isArray(store.fuel)) store.fuel = [];
   if (!store.settings) store.settings = { currency: '£' };
 
   function load() {
@@ -771,7 +828,7 @@
 
   function seed() {
     // Start empty — only vehicles you add yourself will appear.
-    return { vehicles: [], entries: [], contacts: [], settings: { currency: '£' } };
+    return { vehicles: [], entries: [], contacts: [], fuel: [], settings: { currency: '£' } };
   }
 
   // ── Helpers ─────────────────────────────────────────────
@@ -826,11 +883,13 @@
     document.getElementById('view-dashboard').style.display = name === 'dashboard' ? '' : 'none';
     document.getElementById('view-schedule').style.display = name === 'schedule' ? '' : 'none';
     document.getElementById('view-reports').style.display = name === 'reports' ? '' : 'none';
+    document.getElementById('view-fuel').style.display = name === 'fuel' ? '' : 'none';
     document.getElementById('view-documents').style.display = name === 'documents' ? '' : 'none';
     document.getElementById('view-contacts').style.display = name === 'contacts' ? '' : 'none';
     document.getElementById('view-settings').style.display = name === 'settings' ? '' : 'none';
     if (name === 'documents') renderDocuments();
     if (name === 'reports') renderReports();
+    if (name === 'fuel') renderFuel();
   }
 
   function renderSchedule() {
@@ -1055,6 +1114,13 @@
       docSel.innerHTML = store.vehicles.map(v => `<option value="${v.id}">${escapeHtml(v.name)}</option>`).join('');
       if (store.vehicles.some(v => v.id === cur)) docSel.value = cur;
     }
+
+    const fuelSel = document.getElementById('fVehicle');
+    if (fuelSel) {
+      const cur = fuelSel.value;
+      fuelSel.innerHTML = store.vehicles.map(v => `<option value="${v.id}">${escapeHtml(v.name)}</option>`).join('');
+      if (store.vehicles.some(v => v.id === cur)) fuelSel.value = cur;
+    }
   }
 
   function escapeHtml(s) {
@@ -1087,6 +1153,7 @@
     if (!confirm(`Delete "${v.name}"${count ? ` and its ${count} cost entr${count===1?'y':'ies'}` : ''}?`)) return;
     store.vehicles = store.vehicles.filter(x => x.id !== id);
     store.entries = store.entries.filter(e => e.vehicleId !== id);
+    store.fuel = store.fuel.filter(f => f.vehicleId !== id);
     // also remove any stored documents for this vehicle
     docsAll().then(docs => docs.filter(d => d.vehicleId === id).forEach(d => docsDelete(d.id))).catch(() => {});
     render();
@@ -1354,6 +1421,140 @@
     render();
   }
 
+  // ── Fuel & mileage ──────────────────────────────────────
+  const LITRES_PER_GALLON = 4.54609; // imperial gallon (UK MPG)
+
+  function computeFuelStats(vehicleId) {
+    const list = store.fuel.filter(f => f.vehicleId === vehicleId)
+      .slice().sort((a, b) => (Number(a.odometer) - Number(b.odometer)) || (new Date(a.date) - new Date(b.date)));
+    let totalSpend = 0, totalMiles = 0, litresForDist = 0, costForDist = 0;
+    const rows = list.map((f, i) => {
+      totalSpend += Number(f.cost) || 0;
+      let dist = null, mpg = null, cpm = null;
+      if (i > 0) {
+        dist = Number(f.odometer) - Number(list[i - 1].odometer);
+        if (dist > 0) {
+          totalMiles += dist;
+          litresForDist += Number(f.litres) || 0;
+          costForDist += Number(f.cost) || 0;
+          const gallons = (Number(f.litres) || 0) / LITRES_PER_GALLON;
+          if (gallons > 0) mpg = dist / gallons;
+          if (Number(f.cost) > 0) cpm = Number(f.cost) / dist;
+        }
+      }
+      return { ...f, dist, mpg, cpm };
+    });
+    const avgMpg = (totalMiles > 0 && litresForDist > 0) ? totalMiles / (litresForDist / LITRES_PER_GALLON) : null;
+    const avgCpm = (totalMiles > 0 && costForDist > 0) ? costForDist / totalMiles : null;
+    return { rows, totalSpend, totalMiles, avgMpg, avgCpm, count: list.length };
+  }
+
+  function renderFuel() {
+    const el = document.getElementById('fuelContent');
+    if (!el) return;
+    if (!store.vehicles.length) {
+      el.innerHTML = `<div class="panel"><div class="empty"><div class="empty-emoji">⛽</div>No vehicles yet.<br>Add a vehicle, then log its fill-ups.</div></div>`;
+      return;
+    }
+    el.innerHTML = store.vehicles.map(v => {
+      const s = computeFuelStats(v.id);
+      const stats = `
+        <div class="vehicle-spend" style="margin-bottom:14px; flex-wrap:wrap; gap:22px">
+          <div><span>Total fuel</span><strong>${money(s.totalSpend)}</strong></div>
+          <div><span>Avg MPG</span><strong>${s.avgMpg ? s.avgMpg.toFixed(1) : '—'}</strong></div>
+          <div><span>Cost / mile</span><strong>${s.avgCpm ? money(s.avgCpm) : '—'}</strong></div>
+          <div><span>Miles tracked</span><strong>${s.totalMiles.toLocaleString('en-GB')}</strong></div>
+        </div>`;
+      const body = s.rows.length ? `
+        <table class="sched">
+          <thead><tr>
+            <th>Date</th><th class="num">Odometer</th><th class="num hide-sm">Litres</th>
+            <th class="num">Cost</th><th class="num">MPG</th><th class="num hide-sm">£/mile</th><th></th>
+          </tr></thead>
+          <tbody>
+            ${s.rows.slice().reverse().map(f => `
+              <tr>
+                <td>${fmtDate(f.date)}</td>
+                <td class="num">${Number(f.odometer).toLocaleString('en-GB')}</td>
+                <td class="num hide-sm">${(Number(f.litres)||0).toFixed(2)}</td>
+                <td class="num td-amount">${money(f.cost)}</td>
+                <td class="num">${f.mpg ? f.mpg.toFixed(1) : '—'}</td>
+                <td class="num hide-sm">${f.cpm ? money(f.cpm) : '—'}</td>
+                <td class="num"><button class="icon-btn" title="Delete" onclick="deleteFuel('${f.id}')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                </button></td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+        ${s.count === 1 ? `<div class="nothing-due">Log another fill-up to start seeing MPG and cost-per-mile.</div>` : ''}`
+        : `<div class="nothing-due">No fill-ups logged yet.</div>`;
+      return `
+        <div class="panel" style="margin-bottom:16px">
+          <div class="panel-head">
+            <div class="sched-veh-id">
+              <div class="vehicle-emoji">${sizeEmoji(v.size)}</div>
+              <div>
+                <div class="vehicle-name">${escapeHtml(v.name)}</div>
+                <div class="vehicle-reg">${s.count} fill-up${s.count === 1 ? '' : 's'}</div>
+              </div>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="openFuelModal(null,'${v.id}')">+ Log fill-up</button>
+          </div>
+          ${stats}${body}
+        </div>`;
+    }).join('');
+  }
+
+  function openFuelModal(id, vehicleId) {
+    if (!store.vehicles.length) {
+      alert('Add a vehicle first, then log its fuel.');
+      switchTab('dashboard'); openVehicleModal(); return;
+    }
+    document.getElementById('fuelForm').reset();
+    document.getElementById('fuelId').value = id || '';
+    document.getElementById('fuelModalTitle').textContent = id ? 'Edit fill-up' : 'Log fill-up';
+    syncVehicleSelects();
+    if (id) {
+      const f = store.fuel.find(x => x.id === id);
+      document.getElementById('fVehicle').value = f.vehicleId;
+      document.getElementById('fDate').value = f.date;
+      document.getElementById('fOdometer').value = f.odometer;
+      document.getElementById('fLitres').value = f.litres;
+      document.getElementById('fCost').value = f.cost;
+      document.getElementById('fNotes').value = f.notes || '';
+    } else {
+      document.getElementById('fDate').value = new Date().toISOString().slice(0, 10);
+      if (vehicleId) document.getElementById('fVehicle').value = vehicleId;
+    }
+    openModal('fuelOverlay');
+    setTimeout(() => document.getElementById('fOdometer').focus(), 50);
+  }
+
+  function saveFuel(ev) {
+    ev.preventDefault();
+    const id = document.getElementById('fuelId').value;
+    const data = {
+      vehicleId: document.getElementById('fVehicle').value,
+      date: document.getElementById('fDate').value,
+      odometer: parseFloat(document.getElementById('fOdometer').value) || 0,
+      litres: parseFloat(document.getElementById('fLitres').value) || 0,
+      cost: parseFloat(document.getElementById('fCost').value) || 0,
+      notes: document.getElementById('fNotes').value.trim(),
+    };
+    if (id) Object.assign(store.fuel.find(x => x.id === id), data);
+    else store.fuel.push({ id: uid(), ...data });
+    closeModal('fuelOverlay');
+    render();
+    renderFuel();
+  }
+
+  function deleteFuel(id) {
+    if (!confirm('Delete this fill-up?')) return;
+    store.fuel = store.fuel.filter(f => f.id !== id);
+    save();
+    renderFuel();
+  }
+
   // ── Reports ─────────────────────────────────────────────
   const CAT_COLOR = { insurance:'#4F6EF7', tax:'#d97706', service:'#16a34a', unforeseen:'#ef4444', other:'#7C5CFC' };
 
@@ -1597,6 +1798,7 @@
       if (!Array.isArray(store.contacts)) store.contacts = [];
       if (!Array.isArray(store.vehicles)) store.vehicles = [];
       if (!Array.isArray(store.entries)) store.entries = [];
+      if (!Array.isArray(store.fuel)) store.fuel = [];
       if (!store.settings) store.settings = { currency: '£' };
 
       // Restore documents into IndexedDB
