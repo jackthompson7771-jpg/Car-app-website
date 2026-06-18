@@ -252,6 +252,13 @@
     }
 
     /* ── REPORTS ── */
+    .insights-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+    .insight { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .insight .ic { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0; }
+    .insight .it { font-size: 0.72rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+    .insight .iv { font-size: 1.02rem; font-weight: 800; margin-top: 3px; line-height: 1.25; word-break: break-word; }
+    .insight .isub { font-size: 0.76rem; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+
     .bar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 11px; }
     .bar-row:last-child { margin-bottom: 0; }
     .bar-row .bl { width: 130px; font-size: 0.82rem; font-weight: 600; flex-shrink: 0; display: flex; align-items: center; gap: 7px; }
@@ -480,8 +487,8 @@
   </div>
 
   <div id="view-reports" class="view" style="display:none">
-    <h1 class="page-title">Reports</h1>
-    <p class="page-sub">Where your money goes — totals, categories and trends.</p>
+    <h1 class="page-title">Reports &amp; Insights</h1>
+    <p class="page-sub">Key takeaways, plus where your money goes — totals, categories and trends.</p>
     <div id="reportsContent"></div>
   </div>
 
@@ -1446,7 +1453,7 @@
     });
     const avgMpg = (totalMiles > 0 && litresForDist > 0) ? totalMiles / (litresForDist / LITRES_PER_GALLON) : null;
     const avgCpm = (totalMiles > 0 && costForDist > 0) ? costForDist / totalMiles : null;
-    return { rows, totalSpend, totalMiles, avgMpg, avgCpm, count: list.length };
+    return { rows, totalSpend, totalMiles, litresForDist, costForDist, avgMpg, avgCpm, count: list.length };
   }
 
   function renderFuel() {
@@ -1624,7 +1631,53 @@
       return `<div class="month-col"><div class="mv">${x.tot ? moneyShort(x.tot) : ''}</div><div class="month-bar" style="height:${h}%"></div><div class="ml">${x.d.toLocaleDateString('en-GB', { month: 'short' })}</div></div>`;
     }).join('');
 
-    el.innerHTML = stats +
+    // ── Money insights ──
+    const sameMonth = (dateStr, y, m) => { const d = new Date(dateStr); return d.getFullYear() === y && d.getMonth() === m; };
+    const monthSpend = (y, m) =>
+      store.entries.filter(x => x.paid && sameMonth(x.date, y, m)).reduce((s, x) => s + Number(x.amount), 0) +
+      store.fuel.filter(x => sameMonth(x.date, y, m)).reduce((s, x) => s + (Number(x.cost) || 0), 0);
+
+    const fuelYTD = store.fuel.filter(f => new Date(f.date) >= yearStart).reduce((s, f) => s + (Number(f.cost) || 0), 0);
+    const combinedYTD = totalPaid + fuelYTD;
+    const projected = monthsElapsed > 0 ? combinedYTD / monthsElapsed * 12 : 0;
+
+    const thisMonth = monthSpend(now.getFullYear(), now.getMonth());
+    const lastD = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastMonth = monthSpend(lastD.getFullYear(), lastD.getMonth());
+
+    const vehTotals = store.vehicles.map(v => ({
+      v,
+      total: paidThisYear.filter(x => x.vehicleId === v.id).reduce((s, x) => s + Number(x.amount), 0)
+           + store.fuel.filter(x => x.vehicleId === v.id && new Date(x.date) >= yearStart).reduce((s, x) => s + (Number(x.cost) || 0), 0),
+    })).sort((a, b) => b.total - a.total);
+    const topVeh = vehTotals[0];
+
+    let aggMiles = 0, aggLitres = 0, aggCost = 0;
+    store.vehicles.forEach(v => { const s = computeFuelStats(v.id); aggMiles += s.totalMiles; aggLitres += s.litresForDist; aggCost += s.costForDist; });
+    const overallMpg = (aggMiles > 0 && aggLitres > 0) ? aggMiles / (aggLitres / LITRES_PER_GALLON) : null;
+    const overallCpm = (aggMiles > 0 && aggCost > 0) ? aggCost / aggMiles : null;
+
+    const due = store.entries.filter(e => !e.paid);
+    const overdue = due.filter(e => daysUntil(e.date) < 0);
+    const nextDue = due.slice().sort((a, b) => new Date(a.date) - new Date(b.date))[0];
+
+    const insights = [];
+    insights.push({ ic:'💷', bg:'#dcfce7', title:'Running cost this year', value: money(combinedYTD), sub:`Including fuel. On track for about ${moneyShort(projected)} by year end.` });
+    if (lastMonth > 0) {
+      const up = thisMonth >= lastMonth;
+      const pct = Math.abs(Math.round((thisMonth - lastMonth) / lastMonth * 100));
+      insights.push({ ic: up?'📈':'📉', bg: up?'#fee2e2':'#dcfce7', title:'This month vs last', value: money(thisMonth), sub:`${up?'Up':'Down'} ${pct}% on last month (${money(lastMonth)}).` });
+    }
+    if (topVeh && topVeh.total > 0 && vehTotals.length > 1) insights.push({ ic:'🚗', bg:'#eef2ff', title:'Most expensive vehicle', value: escapeHtml(topVeh.v.name), sub:`${money(topVeh.total)} so far this year.` });
+    if (catEntries.length) { const [k, val] = catEntries[0]; const share = totalPaid > 0 ? Math.round(val / totalPaid * 100) : 0; insights.push({ ic:'🏷️', bg:'#f3e8ff', title:'Biggest cost category', value: TYPES[k].label, sub:`${money(val)} — ${share}% of paid costs.` }); }
+    if (overallMpg || overallCpm) insights.push({ ic:'⛽', bg:'#fef3c7', title:'Fuel efficiency', value: overallMpg ? `${overallMpg.toFixed(1)} mpg` : '—', sub: overallCpm ? `About ${money(overallCpm)} per mile.` : '' });
+    if (due.length) insights.push({ ic:'⏰', bg:'#fee2e2', title:'Outstanding', value: money(due.reduce((s, e) => s + Number(e.amount), 0)), sub: overdue.length ? `${overdue.length} overdue — pay these first.` : `${due.length} upcoming payment${due.length===1?'':'s'}.` });
+    if (nextDue) insights.push({ ic:'📅', bg:'#eef2ff', title:'Next payment due', value: escapeHtml(nextDue.label), sub:`${money(nextDue.amount)} · ${relDate(nextDue.date)}.` });
+
+    const insightsHtml = `<div class="panel" style="margin-bottom:24px"><div class="panel-head"><div class="panel-title">💡 Money insights</div></div>
+      <div class="insights-grid">${insights.map(i => `<div class="insight"><div class="ic" style="background:${i.bg}">${i.ic}</div><div><div class="it">${i.title}</div><div class="iv">${i.value}</div>${i.sub ? `<div class="isub">${i.sub}</div>` : ''}</div></div>`).join('')}</div></div>`;
+
+    el.innerHTML = insightsHtml + stats +
       `<div class="panel" style="margin-bottom:24px"><div class="panel-head"><div class="panel-title">Spending this year by category</div></div>${catBars}</div>` +
       `<div class="panel" style="margin-bottom:24px"><div class="panel-head"><div class="panel-title">Spending this year by vehicle</div></div>${vehBars}</div>` +
       `<div class="panel"><div class="panel-head"><div class="panel-title">Monthly spend — last 12 months</div></div><div class="month-chart">${monthCols}</div></div>`;
